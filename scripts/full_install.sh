@@ -40,7 +40,7 @@ git clone --recurse-submodules https://github.com/stack-of-tasks/eiquadprog.git 
 cd eiquadprog
 cp ../wbc/patches/eiquadprog.patch . && git apply eiquadprog.patch
 mkdir build && cd build
-cmake ..
+cmake .. -DCMAKE_BUILD_TYPE=Release
 make -j && sudo make install && cd ../..
 
 # proxQP
