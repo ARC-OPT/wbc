@@ -9,22 +9,19 @@
 using namespace wbc;
 using namespace std;
 
-void compareRbs(base::samples::RigidBodyStateSE3 rbs_a, base::samples::RigidBodyStateSE3 rbs_b, double default_accuracy = 1e-3){
-    if(rbs_a.hasValidPose() && rbs_b.hasValidPose()){
-        for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.pose.position(i) - rbs_b.pose.position(i)) < default_accuracy);
+void compareRbs(types::RigidBodyState rbs_a, types::RigidBodyState rbs_b, double default_accuracy = 1e-3){
+    for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.pose.position(i) - rbs_b.pose.position(i)) < default_accuracy);
         if((rbs_b.pose.orientation.w() < 0 && rbs_a.pose.orientation.w() > 0) ||
            (rbs_b.pose.orientation.w() > 0 && rbs_a.pose.orientation.w() < 0))
-            rbs_a.pose.orientation = base::Quaterniond(-rbs_a.pose.orientation.w(),-rbs_a.pose.orientation.x(),-rbs_a.pose.orientation.y(),-rbs_a.pose.orientation.z());
-        for(int i = 0; i < 4; i++) BOOST_CHECK(fabs(rbs_a.pose.orientation.coeffs()(i) - rbs_b.pose.orientation.coeffs()(i)) < default_accuracy);
-    }
-    if(rbs_a.hasValidTwist() && rbs_b.hasValidTwist()){
-        for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.twist.linear(i) - rbs_b.twist.linear(i)) < default_accuracy);
-        for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.twist.angular(i) - rbs_b.twist.angular(i)) < default_accuracy);
-    }
-    if(rbs_a.hasValidAcceleration() && rbs_b.hasValidAcceleration()){
-        for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.acceleration.linear(i) - rbs_b.acceleration.linear(i)) < default_accuracy);
-        for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.acceleration.angular(i) - rbs_b.acceleration.angular(i)) < default_accuracy);
-    }
+            rbs_a.pose.orientation = Eigen::Quaterniond(-rbs_a.pose.orientation.w(),-rbs_a.pose.orientation.x(),-rbs_a.pose.orientation.y(),-rbs_a.pose.orientation.z());
+    for(int i = 0; i < 4; i++) BOOST_CHECK(fabs(rbs_a.pose.orientation.coeffs()(i) - rbs_b.pose.orientation.coeffs()(i)) < default_accuracy);
+    
+    for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.twist.linear(i) - rbs_b.twist.linear(i)) < default_accuracy);
+    for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.twist.angular(i) - rbs_b.twist.angular(i)) < default_accuracy);
+    
+    for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.acceleration.linear(i) - rbs_b.acceleration.linear(i)) < default_accuracy);
+    for(int i = 0; i < 3; i++) BOOST_CHECK(fabs(rbs_a.acceleration.angular(i) - rbs_b.acceleration.angular(i)) < default_accuracy);
+    
 }
 
 uint jointIdx(vector<string> joint_names, string joint_name){
@@ -34,36 +31,45 @@ uint jointIdx(vector<string> joint_names, string joint_name){
     return idx;
 }
 
-void compareJacobian(base::MatrixXd mat_a, base::MatrixXd mat_b, vector<string> joint_names_a, vector<string> joint_names_b, bool floating_base, double default_accuracy = 1e-3){
+void compareJacobian(Eigen::MatrixXd mat_a, Eigen::MatrixXd mat_b, vector<string> joint_names_a, vector<string> joint_names_b, bool floating_base, double default_accuracy = 1e-3){
     assert(mat_a.rows() == mat_b.rows());
     assert(mat_a.cols() == mat_b.cols());
-    uint start_idx = 0;
-    if(floating_base) // Floating base is modeled differently in each model. Thus, the first 6 columns of Jacobian never match
-        start_idx = 6;
+    BOOST_REQUIRE(mat_a.rows() == mat_b.rows() && mat_a.cols() == mat_b.cols());
+    // jointNames() does not contain the floating base joints. Floating base is modeled differently in each model. Thus, the first 6 columns of Jacobian never match
+    uint nfb = mat_b.cols() - joint_names_b.size();
+    BOOST_REQUIRE(nfb == (floating_base ? 6 : 0));
     for(int i = 0; i < mat_a.rows(); i++){
-        for(int j = start_idx; j < mat_a.cols(); j++){
-            uint idx_col = jointIdx(joint_names_a, joint_names_b[j]);
+        for(int j = nfb; j < mat_a.cols(); j++){
+            uint idx_col = nfb + jointIdx(joint_names_a, joint_names_b[j-nfb]);
             BOOST_CHECK(fabs(mat_a(i,idx_col) - mat_b(i,j)) < default_accuracy);
         }
     }
 }
 
-void compareMassInertiaMat(base::MatrixXd mat_a, base::MatrixXd mat_b, vector<string> joint_names_a, vector<string> joint_names_b, double default_accuracy = 1e-3){
+void compareMassInertiaMat(Eigen::MatrixXd mat_a, Eigen::MatrixXd mat_b, vector<string> joint_names_a, vector<string> joint_names_b, double default_accuracy = 1e-3){
     assert(mat_a.rows() == mat_b.rows());
     assert(mat_a.cols() == mat_b.cols());
-    for(int i = 0; i < mat_a.rows(); i++){
-        uint idx_row = jointIdx(joint_names_a, joint_names_b[i]);
-        for(int j = 0; j < mat_a.cols(); j++){
-            uint idx_col = jointIdx(joint_names_a, joint_names_b[j]);
+    BOOST_REQUIRE(mat_a.rows() == mat_b.rows() && mat_a.cols() == mat_b.cols());
+    // jointNames() does not contain the floating base joints. Since the floating base is modeled differently in each model,
+    // only the joint part of the matrix is compared
+    uint nfb = mat_b.cols() - joint_names_b.size();
+    for(int i = nfb; i < mat_a.rows(); i++){
+        uint idx_row = nfb + jointIdx(joint_names_a, joint_names_b[i-nfb]);
+        for(int j = nfb; j < mat_a.cols(); j++){
+            uint idx_col = nfb + jointIdx(joint_names_a, joint_names_b[j-nfb]);
             BOOST_CHECK(fabs(mat_a(idx_row,idx_col) - mat_b(i,j)) < default_accuracy);
         }
     }
 }
 
-void compareVect(base::VectorXd vect_a, base::VectorXd vect_b, vector<string> joint_names_a, vector<string> joint_names_b, double default_accuracy = 1e-3){
+void compareVect(Eigen::VectorXd vect_a, Eigen::VectorXd vect_b, vector<string> joint_names_a, vector<string> joint_names_b, double default_accuracy = 1e-3){
     assert(vect_a.size() == vect_b.size());
-    for(int i = 0; i < vect_a.size(); i++){
-        uint idx = jointIdx(joint_names_a, joint_names_b[i]);
+    BOOST_REQUIRE(vect_a.size() == vect_b.size());
+    // jointNames() does not contain the floating base joints. Since the floating base is modeled differently in each model,
+    // only the joint part of the vector is compared
+    uint nfb = vect_b.size() - joint_names_b.size();
+    for(int i = nfb; i < vect_a.size(); i++){
+        uint idx = nfb + jointIdx(joint_names_a, joint_names_b[i-nfb]);
         BOOST_CHECK(fabs(vect_a(idx) - vect_b(i)) < default_accuracy);
     }
 }
@@ -89,21 +95,44 @@ void compareRobotModels(RobotModelConfig cfg, string tip_frame, bool verbose = f
         for(auto n : robot_model_hyrodyn.jointNames()) cout<<n<<" "; cout<<endl;
     }
 
-    base::samples::Joints joint_state = makeRandomJointState(robot_model_pinocchio.actuatedJointNames());
-    base::samples::RigidBodyStateSE3 floating_base_state = makeRandomFloatingBaseState();
+    types::JointState joint_state = makeRandomJointState(robot_model_pinocchio.jointNames().size());
+    types::RigidBodyState floating_base_state = makeRandomFloatingBaseState();
 
-    BOOST_CHECK_NO_THROW(robot_model_pinocchio.update(joint_state,floating_base_state));
-    BOOST_CHECK_NO_THROW(robot_model_rbdl.update(joint_state,floating_base_state));
-    BOOST_CHECK_NO_THROW(robot_model_hyrodyn.update(joint_state,floating_base_state));
+    BOOST_CHECK_NO_THROW(robot_model_pinocchio.update(joint_state.position,
+                                                      joint_state.velocity,
+                                                      joint_state.acceleration,
+                                                      floating_base_state.pose,
+                                                      floating_base_state.twist,
+                                                      floating_base_state.acceleration));
+    BOOST_CHECK_NO_THROW(robot_model_rbdl.update(joint_state.position,
+                                                      joint_state.velocity,
+                                                      joint_state.acceleration,
+                                                      floating_base_state.pose,
+                                                      floating_base_state.twist,
+                                                      floating_base_state.acceleration));
+    BOOST_CHECK_NO_THROW(robot_model_hyrodyn.update(joint_state.position,
+                                                      joint_state.velocity,
+                                                      joint_state.acceleration,
+                                                      floating_base_state.pose,
+                                                      floating_base_state.twist,
+                                                      floating_base_state.acceleration));
 
     // FK
 
-    base::samples::RigidBodyStateSE3 rbs_pinocchio = robot_model_pinocchio.rigidBodyState(robot_model_pinocchio.worldFrame(), tip_frame);
-    base::samples::RigidBodyStateSE3 rbs_rbdl = robot_model_rbdl.rigidBodyState(robot_model_rbdl.worldFrame(), tip_frame);
-    base::samples::RigidBodyStateSE3 rbs_hyrodyn = robot_model_hyrodyn.rigidBodyState(robot_model_hyrodyn.worldFrame(), tip_frame);
+    types::RigidBodyState rbs_pinocchio, rbs_rbdl, rbs_hyrodyn;
+    rbs_pinocchio.pose = robot_model_pinocchio.pose(tip_frame);
+    rbs_pinocchio.twist = robot_model_pinocchio.twist(tip_frame);
+    rbs_pinocchio.acceleration = robot_model_pinocchio.acceleration(tip_frame);
+    rbs_rbdl.pose = robot_model_rbdl.pose(tip_frame);
+    rbs_rbdl.twist = robot_model_rbdl.twist(tip_frame);
+    rbs_rbdl.acceleration = robot_model_rbdl.acceleration(tip_frame);
+    rbs_hyrodyn.pose = robot_model_hyrodyn.pose(tip_frame);
+    rbs_hyrodyn.twist = robot_model_hyrodyn.twist(tip_frame);
+    rbs_hyrodyn.acceleration = robot_model_hyrodyn.acceleration(tip_frame);
 
-    compareRbs(robot_model_pinocchio, rbs_rbdl);
-    compareRbs(robot_model_pinocchio, rbs_hyrodyn);
+    // FK should be fully identical in all models
+    compareRbs(rbs_pinocchio, rbs_rbdl);
+    compareRbs(rbs_pinocchio, rbs_hyrodyn);
 
     if(verbose){
         cout << "---------------- Forward Kinematics ----------------" << endl << endl;
@@ -117,10 +146,11 @@ void compareRobotModels(RobotModelConfig cfg, string tip_frame, bool verbose = f
 
     // Space Jacobian
 
-    base::MatrixXd Js_pinocchio = robot_model_pinocchio.spaceJacobian(robot_model_pinocchio.worldFrame(), tip_frame);
-    base::MatrixXd Js_rbdl = robot_model_rbdl.spaceJacobian(robot_model_rbdl.worldFrame(), tip_frame);
-    base::MatrixXd Js_hyrodyn = robot_model_hyrodyn.spaceJacobian(robot_model_hyrodyn.worldFrame(), tip_frame);
+    Eigen::MatrixXd Js_pinocchio = robot_model_pinocchio.spaceJacobian(tip_frame);
+    Eigen::MatrixXd Js_rbdl = robot_model_rbdl.spaceJacobian(tip_frame);
+    Eigen::MatrixXd Js_hyrodyn = robot_model_hyrodyn.spaceJacobian(tip_frame);
 
+    // The Jacobians are only identical for fixed base robots; for floating base, the first 6 columns will differ
     compareJacobian(Js_pinocchio,Js_rbdl,robot_model_pinocchio.jointNames(), robot_model_rbdl.jointNames(), cfg.floating_base);
     compareJacobian(Js_pinocchio,Js_hyrodyn,robot_model_pinocchio.jointNames(), robot_model_hyrodyn.jointNames(), cfg.floating_base);
 
@@ -136,10 +166,11 @@ void compareRobotModels(RobotModelConfig cfg, string tip_frame, bool verbose = f
 
     // Body Jacobian
 
-    base::MatrixXd Jb_pinocchio = robot_model_pinocchio.bodyJacobian(robot_model_pinocchio.worldFrame(), tip_frame);
-    base::MatrixXd Jb_rbdl = robot_model_rbdl.bodyJacobian(robot_model_rbdl.worldFrame(), tip_frame);
-    base::MatrixXd Jb_hyrodyn = robot_model_hyrodyn.bodyJacobian(robot_model_hyrodyn.worldFrame(), tip_frame);
+    Eigen::MatrixXd Jb_pinocchio = robot_model_pinocchio.bodyJacobian(tip_frame);
+    Eigen::MatrixXd Jb_rbdl = robot_model_rbdl.bodyJacobian(tip_frame);
+    Eigen::MatrixXd Jb_hyrodyn = robot_model_hyrodyn.bodyJacobian(tip_frame);
 
+    // The Jacobians are only identical for fixed base robots; for floating base, the first 6 columns will differ
     compareJacobian(Jb_pinocchio,Jb_rbdl,robot_model_pinocchio.jointNames(), robot_model_rbdl.jointNames(), cfg.floating_base);
     compareJacobian(Jb_pinocchio,Jb_hyrodyn,robot_model_pinocchio.jointNames(), robot_model_hyrodyn.jointNames(), cfg.floating_base);
 
@@ -155,12 +186,13 @@ void compareRobotModels(RobotModelConfig cfg, string tip_frame, bool verbose = f
 
     // CoM Jacobian
 
-    base::MatrixXd Jcom_pinocchio = robot_model_pinocchio.comJacobian();
-    base::MatrixXd Jcom_rbdl = robot_model_rbdl.comJacobian();
-    base::MatrixXd Jcom_hyrodyn = robot_model_hyrodyn.comJacobian();
+    Eigen::MatrixXd Jcom_pinocchio = robot_model_pinocchio.comJacobian();
+    Eigen::MatrixXd Jcom_rbdl = robot_model_rbdl.comJacobian();
+    Eigen::MatrixXd Jcom_hyrodyn = robot_model_hyrodyn.comJacobian();
 
-    compareJacobian(robot_model_pinocchio,Jcom_rbdl,robot_model_kdl.jointNames(), robot_model_rbdl.jointNames(), cfg.floating_base);
-    compareJacobian(robot_model_pinocchio,Jcom_hyrodyn,robot_model_kdl.jointNames(), robot_model_hyrodyn.jointNames(), cfg.floating_base);
+    // The Jacobians are only identical for fixed base robots; for floating base, the first 6 columns will differ
+    compareJacobian(Jcom_pinocchio,Jcom_rbdl,robot_model_pinocchio.jointNames(), robot_model_rbdl.jointNames(), cfg.floating_base);
+    compareJacobian(Jcom_pinocchio,Jcom_hyrodyn,robot_model_pinocchio.jointNames(), robot_model_hyrodyn.jointNames(), cfg.floating_base);
 
     if(verbose){
         cout << "---------------- CoM Jacobian ----------------" << endl << endl;
@@ -174,12 +206,13 @@ void compareRobotModels(RobotModelConfig cfg, string tip_frame, bool verbose = f
 
     // Center of Mass
 
-    base::samples::RigidBodyStateSE3 com_pinocchio = robot_model_pinocchio.centerOfMass();
-    base::samples::RigidBodyStateSE3 com_rbdl = robot_model_rbdl.centerOfMass();
-    base::samples::RigidBodyStateSE3 com_hyrodyn = robot_model_hyrodyn.centerOfMass();
+    types::RigidBodyState com_pinocchio = robot_model_pinocchio.centerOfMass();
+    types::RigidBodyState com_rbdl = robot_model_rbdl.centerOfMass();
+    types::RigidBodyState com_hyrodyn = robot_model_hyrodyn.centerOfMass();
 
-    compareRbs(robot_model_pinocchio,com_rbdl);
-    compareRbs(robot_model_pinocchio,com_hyrodyn);
+    // The COM should be identical in all models
+    compareRbs(com_pinocchio,com_rbdl);
+    compareRbs(com_pinocchio,com_hyrodyn);
 
     if(verbose){
         cout << "---------------- CoM ----------------" << endl << endl;
@@ -193,35 +226,53 @@ void compareRobotModels(RobotModelConfig cfg, string tip_frame, bool verbose = f
 
     // Spatial acceleration bias
 
-    base::Acceleration acc_pinocchio = robot_model_pinocchio.spatialAccelerationBias(robot_model_pinocchio.worldFrame(), tip_frame);
-    base::Acceleration acc_rbdl = robot_model_rbdl.spatialAccelerationBias(robot_model_rbdl.worldFrame(), tip_frame);
-    base::Acceleration acc_hyrodyn = robot_model_hyrodyn.spatialAccelerationBias(robot_model_hyrodyn.worldFrame(), tip_frame);
+    types::SpatialAcceleration acc_bias_pinocchio = robot_model_pinocchio.spatialAccelerationBias(tip_frame);
+    types::SpatialAcceleration acc_bias_rbdl = robot_model_rbdl.spatialAccelerationBias(tip_frame);
+    types::SpatialAcceleration acc_bias_hyrodyn = robot_model_hyrodyn.spatialAccelerationBias(tip_frame);
 
-    for(int i = 0; i < 3; i++){
-        BOOST_CHECK(fabs(acc_pinocchio.linear[i] - acc_rbdl.linear[i]) < 1e-3);
-        BOOST_CHECK(fabs(acc_pinocchio.linear[i] - acc_hyrodyn.linear[i]) < 1e-3);
-        BOOST_CHECK(fabs(acc_pinocchio.angular[i] - acc_rbdl.angular[i]) < 1e-3);
-        BOOST_CHECK(fabs(acc_pinocchio.angular[i] - acc_hyrodyn.angular[i]) < 1e-3);
+    // The spatial acceleration bias is not identical for floating base robots, thus if floating == true, we
+    // use the full acceleration to check
+    if(cfg.floating_base){
+        Eigen::VectorXd acc_pinocchio = Js_pinocchio*robot_model_pinocchio.getQdd() + acc_bias_pinocchio.vector6d();
+        Eigen::VectorXd acc_rbdl = Js_rbdl*robot_model_rbdl.getQdd() + acc_bias_rbdl.vector6d();
+        Eigen::VectorXd acc_hyrodyn = Js_hyrodyn*robot_model_hyrodyn.getQdd() + acc_bias_hyrodyn.vector6d();
+
+        for(int i = 0; i < 6; i++){
+            BOOST_CHECK(fabs(acc_pinocchio[i] - acc_rbdl[i]) < 1e-3);
+            BOOST_CHECK(fabs(acc_pinocchio[i] - acc_hyrodyn[i]) < 1e-3);
+        }
+    }
+    else{
+        for(int i = 0; i < 3; i++){
+            BOOST_CHECK(fabs(acc_bias_pinocchio.linear[i] - acc_bias_rbdl.linear[i]) < 1e-3);
+            BOOST_CHECK(fabs(acc_bias_pinocchio.linear[i] - acc_bias_hyrodyn.linear[i]) < 1e-3);
+            BOOST_CHECK(fabs(acc_bias_pinocchio.angular[i] - acc_bias_rbdl.angular[i]) < 1e-3);
+            BOOST_CHECK(fabs(acc_bias_pinocchio.angular[i] - acc_bias_hyrodyn.angular[i]) < 1e-3);
+        }
     }
 
     if(verbose){
         cout << "---------------- Spatial Acceleration Bias ----------------" << endl << endl;
         cout<< " .......... RobotModelPinocchio .........." << endl;
-        cout<< acc_pinocchio.linear.transpose() << " " << acc_pinocchio.angular.transpose() << endl << endl;
+        cout<< acc_bias_pinocchio.linear.transpose() << " " << acc_bias_pinocchio.angular.transpose() << endl << endl;
         cout<< " .......... RobotModelRBDL .........." << endl;
-        cout<< acc_rbdl.linear.transpose() << " " << acc_rbdl.angular.transpose() << endl << endl;
+        cout<< acc_bias_rbdl.linear.transpose() << " " << acc_bias_rbdl.angular.transpose() << endl << endl;
         cout<< " .......... RobotModelHyrodyn .........." << endl;
-        cout<< acc_hyrodyn.linear.transpose() << " " << acc_hyrodyn.angular.transpose() << endl << endl;
+        cout<< acc_bias_hyrodyn.linear.transpose() << " " << acc_bias_hyrodyn.angular.transpose() << endl << endl;
     }
 
     // Bias Forces
 
-    base::VectorXd C_pinocchio = robot_model_pinocchio.biasForces();
-    base::VectorXd C_rbdl = robot_model_rbdl.biasForces();
-    base::VectorXd C_hyrodyn = robot_model_hyrodyn.biasForces();
+    Eigen::VectorXd C_pinocchio = robot_model_pinocchio.biasForces();
+    Eigen::VectorXd C_rbdl = robot_model_rbdl.biasForces();
+    Eigen::VectorXd C_hyrodyn = robot_model_hyrodyn.biasForces();
 
-    compareVect(C_pinocchio,C_rbdl,robot_model_pinocchio.jointNames(), robot_model_rbdl.jointNames());
-    compareVect(C_pinocchio,C_hyrodyn,robot_model_pinocchio.jointNames(), robot_model_hyrodyn.jointNames());
+    // Bias forces are generalized forces, so they depend on the floating-base coordinates 
+    // Check this only for fixed base robots. 
+    if(!cfg.floating_base){
+        compareVect(C_pinocchio,C_rbdl,robot_model_pinocchio.jointNames(), robot_model_rbdl.jointNames());
+        compareVect(C_pinocchio,C_hyrodyn,robot_model_pinocchio.jointNames(), robot_model_hyrodyn.jointNames());
+    }
 
     if(verbose){
         cout << "---------------- Bias Forces ----------------" << endl << endl;
@@ -235,12 +286,13 @@ void compareRobotModels(RobotModelConfig cfg, string tip_frame, bool verbose = f
 
     // Mass-inertia matrix
 
-    base::MatrixXd Hq_pinocchio = robot_model_pinocchio.jointSpaceInertiaMatrix();
-    base::MatrixXd Hq_rbdl = robot_model_rbdl.jointSpaceInertiaMatrix();
-    base::MatrixXd Hq_hyrodyn = robot_model_hyrodyn.jointSpaceInertiaMatrix();
+    Eigen::MatrixXd Hq_pinocchio = robot_model_pinocchio.jointSpaceInertiaMatrix();
+    Eigen::MatrixXd Hq_rbdl = robot_model_rbdl.jointSpaceInertiaMatrix();
+    Eigen::MatrixXd Hq_hyrodyn = robot_model_hyrodyn.jointSpaceInertiaMatrix();
 
-    compareMassInertiaMat(Hq_pinocchio,Hq_rbdl,Hq_pinocchio.jointNames(), robot_model_rbdl.jointNames());
-    compareMassInertiaMat(Hq_pinocchio,Hq_hyrodyn,Hq_pinocchio.jointNames(), robot_model_hyrodyn.jointNames());
+    // The mass-inertia matrices are only identical for fixed base robots; for floating base, the first 6 rows and columns will differ
+    compareMassInertiaMat(Hq_pinocchio,Hq_rbdl,robot_model_pinocchio.jointNames(), robot_model_rbdl.jointNames());
+    compareMassInertiaMat(Hq_pinocchio,Hq_hyrodyn,robot_model_pinocchio.jointNames(), robot_model_hyrodyn.jointNames());
 
     if(verbose){
         cout << "---------------- Mass-Inertia Matrix ----------------" << endl << endl;
@@ -250,6 +302,27 @@ void compareRobotModels(RobotModelConfig cfg, string tip_frame, bool verbose = f
         cout<< Hq_rbdl << endl << endl;
         cout<< " .......... RobotModelHyrodyn .........." << endl;
         cout<< Hq_hyrodyn << endl << endl;
+    }
+
+    // Full EoM
+    Eigen::VectorXd tau_pinocchio = Hq_pinocchio*robot_model_pinocchio.getQdd() + C_pinocchio;
+    Eigen::VectorXd tau_rbdl = Hq_rbdl*robot_model_rbdl.getQdd() + C_rbdl;
+    Eigen::VectorXd tau_hyrodyn = Hq_hyrodyn*robot_model_hyrodyn.getQdd() + C_hyrodyn;
+
+    uint nfb = (cfg.floating_base ? 6 : 0);
+    for(uint i = nfb; i < tau_pinocchio.size(); i++){
+        BOOST_CHECK(fabs(tau_pinocchio[i] - tau_rbdl[i]) < 1e-3);
+        BOOST_CHECK(fabs(tau_pinocchio[i] - tau_hyrodyn[i]) < 1e-3);
+    }
+    
+    if(verbose){
+        cout << "---------------- Joint Torques ----------------" << endl << endl;
+        cout<< " .......... RobotModelPinocchio .........." << endl;
+        cout<< tau_pinocchio.transpose() << endl << endl;
+        cout<< " .......... RobotModelRBDL .........." << endl;
+        cout<< tau_rbdl.transpose() << endl << endl;
+        cout<< " .......... RobotModelHyrodyn .........." << endl;
+        cout<< tau_hyrodyn.transpose() << endl << endl;
     }
 
 }
@@ -283,7 +356,7 @@ BOOST_AUTO_TEST_CASE(floating_base){
     string urdf_file = "../../../../models/kuka/urdf/kuka_iiwa.urdf";
     string sub_mec_file = "../../../../models/kuka/hyrodyn/kuka_iiwa_floating_base.yml";
     string tip_frame = "kuka_lbr_l_tcp";
-    bool verbose = false;
+    bool verbose = true;
 
     RobotModelConfig cfg(urdf_file);
     cfg.submechanism_file = sub_mec_file;

@@ -12,6 +12,13 @@ target_link_libraries(rh5_legs_floating_base
                       wbc-controllers
                       wbc-robot_models-pinocchio)
 
+add_executable(rh5_full rh5_full.cpp)
+target_link_libraries(rh5_full
+                      wbc-solvers-qpoases
+                      wbc-scenes-acceleration_reduced_tsid
+                      wbc-controllers
+                      wbc-robot_models-pinocchio)
+
 if(ROBOT_MODEL_HYRODYN)
    add_executable(rh5_single_leg_hybrid rh5_single_leg_hybrid.cpp)
    target_link_libraries(rh5_single_leg_hybrid
@@ -20,5 +27,11 @@ if(ROBOT_MODEL_HYRODYN)
                          wbc-controllers
                          wbc-robot_models-pinocchio
                          wbc-robot_models-hyrodyn)
+   add_executable(rh5_full_hybrid rh5_full_hybrid.cpp)
+   target_link_libraries(rh5_full_hybrid
+                         wbc-solvers-qpoases
+                         wbc-scenes-acceleration_reduced_tsid
+                         wbc-controllers
+                         wbc-robot_models-hyrodyn) 
 endif()                        
 

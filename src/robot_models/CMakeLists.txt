@@ -1,4 +1,5 @@
 add_subdirectory(pinocchio)
+add_subdirectory(test)
 if(ROBOT_MODEL_RBDL)
     add_subdirectory(rbdl)
 endif()
