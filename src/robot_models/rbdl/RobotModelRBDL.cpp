@@ -152,6 +152,10 @@ void RobotModelRBDL::update(const Eigen::VectorXd& joint_positions,
         Eigen::Matrix3d fb_rot = floating_base_state.pose.orientation.toRotationMatrix();
         types::Twist fb_twist_tmp = floating_base_state.twist;
         types::SpatialAcceleration fb_acc_tmp = floating_base_state.acceleration;
+        // WBC gives the floating base twist/acceleration in local-world-aligned representation, while RBDL's spherical joint expects
+        // the angular part in body coordinates
+        fb_twist_tmp.angular = fb_rot.transpose() * floating_base_state.twist.angular;
+        fb_acc_tmp.angular = fb_rot.transpose() * floating_base_state.acceleration.angular;
 
         Eigen::VectorXd spherical_j_vel(6);
         spherical_j_vel << fb_twist_tmp.angular, Eigen::Vector3d::Zero();
