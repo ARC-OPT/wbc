@@ -36,10 +36,12 @@ AccelerationSceneReducedTSID::AccelerationSceneReducedTSID(RobotModelPtr robot_m
     constraints.push_back(std::make_shared<EffortLimitsAccelerationConstraint>(dim_contact));
     if(dim_contact == 3)
         constraints.push_back(std::make_shared<ContactsFrictionPointConstraint>(reduced));
-    else{
+    else if(dim_contact == 6){
         friction_surface_constraint = std::make_shared<ContactsFrictionSurfaceConstraint>(reduced);
         constraints.push_back(friction_surface_constraint);
     }
+    else
+        throw std::runtime_error("Invalid contact dimension, has to be either 3 or 6");
 }
 
 void AccelerationSceneReducedTSID::setFrictionConeSlackPenalty(const double w){
