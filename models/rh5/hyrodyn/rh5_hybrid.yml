@@ -1,12 +1,4 @@
 submechanisms:
-- name: "free_flyer_joint"
-  type: "3T+3R"
-  contextual_name: "floating_root_joint"
-  jointnames: ["floating_base_trans_x", "floating_base_trans_y", "floating_base_trans_z", "floating_base_rot_x", "floating_base_rot_y", "floating_base_rot_z"]
-  jointnames_independent: ["floating_base_trans_x", "floating_base_trans_y", "floating_base_trans_z", "floating_base_rot_x", "floating_base_rot_y", "floating_base_rot_z"]
-  jointnames_spanningtree: ["floating_base_trans_x", "floating_base_trans_y", "floating_base_trans_z", "floating_base_rot_x", "floating_base_rot_y", "floating_base_rot_z"]
-  jointnames_active: []
-
 - name: "rh5_torso"
   type: "2SPU+1U"
   contextual_name: "torso_joint"
@@ -19,7 +11,7 @@ submechanisms:
 - name: "rh5_torso_yaw"
   type: "5R_overconstrained"
   contextual_name: "torso_yaw_joint"
-  jointnames: ["BodyYaw", "BodyYaw_B11", "BodyYaw_Act1"]
+  jointnames: ["BodyYaw"]
   jointnames_independent: ["BodyYaw"]
   jointnames_spanningtree: ["BodyYaw"]
   jointnames_active: ["BodyYaw"]
@@ -28,7 +20,7 @@ submechanisms:
   type: "TRANSMISSION"
   contextual_name: "head_joints"
   file_path: "Head.urdf"
-  jointnames: ["Head_Act1", "Head_Act2", "Head_Act3"]
+  jointnames: ["Head_Act1", "Head_Act2", "Head_Act3", "HeadPitch", "HeadRoll", "HeadYaw"]
   jointnames_independent: ["HeadPitch", "HeadRoll", "HeadYaw"]
   jointnames_spanningtree: ["Head_Act1", "Head_Act2", "Head_Act3", "HeadPitch", "HeadRoll", "HeadYaw"]
   jointnames_active: ["Head_Act1", "Head_Act2", "Head_Act3"]
@@ -150,5 +142,5 @@ submechanisms:
   file_path: "LRAnkle.urdf"
   jointnames: ["LRAnkleRoll", "LRAnklePitch", "LRAnkle_E11", "LRAnkle_E21", "LRAnkle_B11", "LRAnkle_B12", "LRAnkle_Act1", "LRAnkle_B21", "LRAnkle_B22", "LRAnkle_Act2"]
   jointnames_independent: ["LRAnkleRoll", "LRAnklePitch"]
-  jointnames_spanningtree: ["LRAnkleRoll", "LRAnklePitch", "LRAnkle_E11", "LRAnkle_E21", "LRAnkle_B11", "LRAnkle_B12", "LRAnkle_Act1", "LRAnkle_B21", "LRAnkle_B22", "L RAnkle_Act2"]
+  jointnames_spanningtree: ["LRAnkleRoll", "LRAnklePitch", "LRAnkle_E11", "LRAnkle_E21", "LRAnkle_B11", "LRAnkle_B12", "LRAnkle_Act1", "LRAnkle_B21", "LRAnkle_B22", "LRAnkle_Act2"]
   jointnames_active: ["LRAnkle_Act1", "LRAnkle_Act2"]
