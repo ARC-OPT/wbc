@@ -72,6 +72,7 @@ document.addEventListener('DOMContentLoaded', codefold.init);
 </div><!--header-->
 <div class="contents">
 <div class="textblock"><code>#include &quot;<a class="el" href="RobotModelHyrodyn_8hpp_source.html">../RobotModelHyrodyn.hpp</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="RobotModelPinocchio_8hpp_source.html">../../pinocchio/RobotModelPinocchio.hpp</a>&quot;</code><br />
 <code>#include &lt;boost/test/unit_test.hpp&gt;</code><br />
 <code>#include &quot;<a class="el" href="test__robot__model_8hpp_source.html">../../test/test_robot_model.hpp</a>&quot;</code><br />
 </div><table class="memberdecls">
@@ -89,6 +90,7 @@ Functions</h2></td></tr>
 <tr class="memitem:aa54d11b71d5b0b4c84843c6239cc8e0d" id="r_aa54d11b71d5b0b4c84843c6239cc8e0d"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#aa54d11b71d5b0b4c84843c6239cc8e0d">BOOST_AUTO_TEST_CASE</a> (com_jacobian)</td></tr>
 <tr class="memitem:aec30387be4c05a331a439bc26e51a318" id="r_aec30387be4c05a331a439bc26e51a318"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#aec30387be4c05a331a439bc26e51a318">BOOST_AUTO_TEST_CASE</a> (inverse_dynamics)</td></tr>
 <tr class="memitem:a40bbcaf4118b49151a610b729bbf2000" id="r_a40bbcaf4118b49151a610b729bbf2000"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a40bbcaf4118b49151a610b729bbf2000">BOOST_AUTO_TEST_CASE</a> (compare_serial_vs_hybrid_model)</td></tr>
+<tr class="memitem:a80417a725377e189fc17d0be2efcfdb5" id="r_a80417a725377e189fc17d0be2efcfdb5"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a80417a725377e189fc17d0be2efcfdb5">BOOST_AUTO_TEST_CASE</a> (compare_serial_vs_hybrid_model_floating_base)</td></tr>
 </table>
 <a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
 <a id="a139f00d2466d591f60b8d6a73c8273f1" name="a139f00d2466d591f60b8d6a73c8273f1"></a>
@@ -121,7 +123,7 @@ Functions</h2></td></tr>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
 <a id="a5ef9a14879ba258db0ddd06e5caae4fb" name="a5ef9a14879ba258db0ddd06e5caae4fb"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a5ef9a14879ba258db0ddd06e5caae4fb">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[1/7]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a5ef9a14879ba258db0ddd06e5caae4fb">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[1/8]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -138,7 +140,7 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a id="aa54d11b71d5b0b4c84843c6239cc8e0d" name="aa54d11b71d5b0b4c84843c6239cc8e0d"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa54d11b71d5b0b4c84843c6239cc8e0d">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[2/7]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#aa54d11b71d5b0b4c84843c6239cc8e0d">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[2/8]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -155,7 +157,7 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a id="a40bbcaf4118b49151a610b729bbf2000" name="a40bbcaf4118b49151a610b729bbf2000"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a40bbcaf4118b49151a610b729bbf2000">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[3/7]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a40bbcaf4118b49151a610b729bbf2000">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[3/8]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -168,12 +170,30 @@ Functions</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Check if the differential inverse kinematics solution of a serial robot and the equivalent a series-parallel hybrid robot model match</p>
+<p>Check if the differential inverse kinematics solution of a serial robot and the equivalent a series-parallel hybrid robot model (fixed base) match Use Pinocchio for the serial model.</p>
+
+</div>
+</div>
+<a id="a80417a725377e189fc17d0be2efcfdb5" name="a80417a725377e189fc17d0be2efcfdb5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a80417a725377e189fc17d0be2efcfdb5">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[4/8]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">BOOST_AUTO_TEST_CASE </td>
+          <td>(</td>
+          <td class="paramtype">compare_serial_vs_hybrid_model_floating_base</td>          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Check if the differential inverse kinematics solution of a serial robot and the equivalent a series-parallel hybrid robot model (fixed base) match Use Pinocchio for the serial model.</p>
 
 </div>
 </div>
 <a id="af27bd1f4f80524d89a89e75b4bc8968a" name="af27bd1f4f80524d89a89e75b4bc8968a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af27bd1f4f80524d89a89e75b4bc8968a">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[4/7]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#af27bd1f4f80524d89a89e75b4bc8968a">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[5/8]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -191,7 +211,7 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a id="af0d2aa284a956970ca63fbb0174498c6" name="af0d2aa284a956970ca63fbb0174498c6"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af0d2aa284a956970ca63fbb0174498c6">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[5/7]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#af0d2aa284a956970ca63fbb0174498c6">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[6/8]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -208,7 +228,7 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a id="aec30387be4c05a331a439bc26e51a318" name="aec30387be4c05a331a439bc26e51a318"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aec30387be4c05a331a439bc26e51a318">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[6/7]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#aec30387be4c05a331a439bc26e51a318">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[7/8]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -225,7 +245,7 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a id="a525d1daf9b2d2c85116e78ebe48dc85a" name="a525d1daf9b2d2c85116e78ebe48dc85a"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a525d1daf9b2d2c85116e78ebe48dc85a">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[7/7]</span></h2>
+<h2 class="memtitle"><span class="permalink"><a href="#a525d1daf9b2d2c85116e78ebe48dc85a">&#9670;&#160;</a></span>BOOST_AUTO_TEST_CASE() <span class="overload">[8/8]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
