@@ -3,6 +3,10 @@
 #include "../../tools/URDFTools.hpp"
 #include "../../tools/Logger.hpp"
 #include <tinyxml2.h>
+#include <yaml-cpp/yaml.h>
+#include <fstream>
+#include <cstdlib>
+#include <climits>
 
 namespace wbc{
 
@@ -19,6 +23,7 @@ void RobotModelHyrodyn::clear(){
     RobotModel::clear();
 
     hyrodyn = hyrodyn::RobotModel_HyRoDyn();
+    hyrodyn_forward_model = hyrodyn::RobotModel_HyRoDyn();
 }
 
 void RobotModelHyrodyn::addFloatingBaseToURDF(urdf::ModelInterfaceSharedPtr& robot_urdf, const std::string &world_frame_id){
@@ -150,6 +155,47 @@ bool RobotModelHyrodyn::configure(const RobotModelConfig& cfg){
     base_frame = robot_urdf->getRoot()->name;
     URDFTools::applyJointBlacklist(robot_urdf, cfg.joint_blacklist);
 
+    // URDF and submechanism file for the forward model (actuator state -> independent joint state), which has no floating base
+    std::string forward_urdf_file = "/tmp/forward_model.urdf";
+    std::string forward_submechanism_file = "/tmp/forward_model_submechanisms.yml";
+    {
+        tinyxml2::XMLDocument *forward_doc = urdf::exportURDF(robot_urdf);
+        forward_doc->SaveFile(forward_urdf_file.c_str());
+        delete forward_doc;
+        try{
+            YAML::Node submechanisms_file = YAML::LoadFile(cfg.submechanism_file);
+            YAML::Node forward_submechanisms(YAML::NodeType::Sequence);
+            // HyRoDyn resolves file_path entries relative to the directory of the submechanism file. Since the forward model's
+            // submechanism file is stored in /tmp, refer to the original directory via "/tmp/../<absolute dir>/"
+            size_t sep = cfg.submechanism_file.find_last_of('/');
+            std::string dir = sep == std::string::npos ? "." : cfg.submechanism_file.substr(0, sep);
+            char* abs_dir = realpath(dir.c_str(), nullptr);
+            if(!abs_dir)
+                throw std::runtime_error("Unable to resolve directory of submechanism file " + cfg.submechanism_file);
+            std::string forward_prefix = std::string("..") + abs_dir + "/";
+            free(abs_dir);
+            for(const auto& s : submechanisms_file["submechanisms"]){
+                if(s["type"] && s["type"].as<std::string>() == "3T+3R") // Remove free flyer joint
+                    continue;
+                YAML::Node sub = YAML::Clone(s);
+                if(sub["file_path"])
+                    sub["file_path"] = forward_prefix + sub["file_path"].as<std::string>();
+                forward_submechanisms.push_back(sub);
+            }
+            YAML::Node forward_file;
+            forward_file["submechanisms"] = forward_submechanisms;
+            for(auto it = submechanisms_file.begin(); it != submechanisms_file.end(); ++it)
+                if(it->first.as<std::string>() != "submechanisms")
+                    forward_file[it->first] = it->second;
+            std::ofstream out(forward_submechanism_file);
+            out << forward_file;
+        }
+        catch(const std::exception& e){
+            log(logERROR) << "Failed to read submechanism file " << cfg.submechanism_file << ": " << e.what();
+            return false;
+        }
+    }
+
     // Add floating base
     has_floating_base = cfg.floating_base;
     world_frame = base_frame;
@@ -162,11 +208,12 @@ bool RobotModelHyrodyn::configure(const RobotModelConfig& cfg){
     std::string robot_urdf_file = "/tmp/floating_base_model.urdf";
     doc->SaveFile(robot_urdf_file.c_str());
     try{
-        hyrodyn.load_robotmodel(robot_urdf_file, cfg.submechanism_file);
+        hyrodyn.load_robotmodel(robot_urdf_file, cfg.submechanism_file, false);
+        hyrodyn_forward_model.load_robotmodel(forward_urdf_file, forward_submechanism_file, false);
     }
-    catch(std::exception e){
+    catch(const std::exception& e){
         log(logERROR) << "Failed to load hyrodyn model from URDF " << robot_urdf_file <<
-                       " and submechanism file " << cfg.submechanism_file;
+                       " and submechanism file " << cfg.submechanism_file << ": " << e.what();
         return false;
     }
 
@@ -237,6 +284,11 @@ void RobotModelHyrodyn::update(const Eigen::VectorXd& joint_positions,
 
     resetData();
 
+    hyrodyn_forward_model.u = joint_positions;
+    hyrodyn_forward_model.ud = joint_velocities;
+    hyrodyn_forward_model.udd = joint_accelerations;
+    hyrodyn_forward_model.calculate_forward_system_state();
+
     if(has_floating_base){
         floating_base_state.pose = fb_pose;
         floating_base_state.twist = fb_twist;
@@ -252,6 +304,10 @@ void RobotModelHyrodyn::update(const Eigen::VectorXd& joint_positions,
         Eigen::Matrix3d fb_rot = floating_base_state.pose.orientation.toRotationMatrix();
         types::Twist fb_twist_tmp = floating_base_state.twist;
         types::SpatialAcceleration fb_acc_tmp = floating_base_state.acceleration;
+        // WBC gives the floating base twist/acceleration in local-world-aligned representation, while RBDL's spherical joint expects
+        // the angular part in body coordinates
+        fb_twist_tmp.angular = fb_rot.transpose() * floating_base_state.twist.angular;
+        fb_acc_tmp.angular = fb_rot.transpose() * floating_base_state.acceleration.angular;
 
         Eigen::VectorXd spherical_j_vel(6);
         spherical_j_vel << fb_twist_tmp.angular, Eigen::Vector3d::Zero();
@@ -272,9 +328,9 @@ void RobotModelHyrodyn::update(const Eigen::VectorXd& joint_positions,
         hyrodyn.floating_robot_accn.segment(0,3) = qdd.segment(3,3) = fb_acc_tmp.angular;
         hyrodyn.floating_robot_accn.segment(3,3) = qdd.segment(0,3) = fb_acc_tmp.linear;
 
-        hyrodyn.y_robot   = joint_positions;
-        hyrodyn.yd_robot  = joint_velocities;
-        hyrodyn.ydd_robot = joint_accelerations;
+        hyrodyn.y_robot   = hyrodyn_forward_model.y;
+        hyrodyn.yd_robot  = hyrodyn_forward_model.yd;
+        hyrodyn.ydd_robot = hyrodyn_forward_model.ydd;
             
         hyrodyn.update_all_independent_coordinates();
 
@@ -283,10 +339,17 @@ void RobotModelHyrodyn::update(const Eigen::VectorXd& joint_positions,
         qdd.segment(0,6) = hyrodyn.ydd.segment(0,6);
     }
     else{
-        hyrodyn.y   = joint_positions;
-        hyrodyn.yd  = joint_velocities;
-        hyrodyn.ydd = joint_accelerations;
+        hyrodyn.y   = hyrodyn_forward_model.y;
+        hyrodyn.yd  = hyrodyn_forward_model.yd;
+        hyrodyn.ydd = hyrodyn_forward_model.ydd;
     }
+
+    // Velocity dependent loop closure term in actuation space (udd = Ju*ydd + loop_closure_acc_bias). Computed as udd for ydd = 0
+    tmp_ydd = hyrodyn.ydd;
+    hyrodyn.ydd.setZero();
+    hyrodyn.calculate_system_state();
+    loop_closure_acc_bias = hyrodyn.udd;
+    hyrodyn.ydd = tmp_ydd;
 
     // Compute system state
     hyrodyn.calculate_system_state();
@@ -295,9 +358,9 @@ void RobotModelHyrodyn::update(const Eigen::VectorXd& joint_positions,
     qd.tail(na())  = hyrodyn.ud;
     qdd.tail(na()) = hyrodyn.udd;
 
-    joint_state.position     = hyrodyn.y.tail(na());
-    joint_state.velocity     = hyrodyn.yd.tail(na());
-    joint_state.acceleration = hyrodyn.ydd.tail(na());
+    joint_state.position     = hyrodyn.u.tail(na());
+    joint_state.velocity     = hyrodyn.ud.tail(na());
+    joint_state.acceleration = hyrodyn.udd.tail(na());
 
     updateData();
     updated = true;
@@ -440,6 +503,12 @@ const types::SpatialAcceleration &RobotModelHyrodyn::spatialAccelerationBias(con
 
         spatial_acc_bias_map[frame_id].data.linear = hyrodyn.spatial_acceleration_bias.segment(3,3);
         spatial_acc_bias_map[frame_id].data.angular = hyrodyn.spatial_acceleration_bias.segment(0,3);
+
+        // HyRoDyn computes the bias for ydd = 0. Since the Jacobian is given in actuation space, the bias has to refer to udd = 0:
+        // a = J_y*ydd + b_y = J_u*udd + b_y - J_u*loop_closure_acc_bias
+        Eigen::VectorXd corr = spaceJacobian(frame_id).rightCols(na()) * loop_closure_acc_bias;
+        spatial_acc_bias_map[frame_id].data.linear -= corr.head<3>();
+        spatial_acc_bias_map[frame_id].data.angular -= corr.tail<3>();
         spatial_acc_bias_map[frame_id].needs_recompute = false;
     }
 
@@ -487,6 +556,9 @@ const Eigen::VectorXd &RobotModelHyrodyn::biasForces(){
             bias_forces[0].data = hyrodyn.Tau_actuated;
         }
         hyrodyn.ydd = tmp_ydd;
+        // HyRoDyn computes the bias forces for ydd = 0. Since the inertia matrix is given in actuation space, the bias forces have
+        // to refer to udd = 0: tau = M_u*udd + h(ydd=0) - M_u*loop_closure_acc_bias
+        bias_forces[0].data -= jointSpaceInertiaMatrix().rightCols(na()) * loop_closure_acc_bias;
         bias_forces[0].needs_recompute = false;
     }
 

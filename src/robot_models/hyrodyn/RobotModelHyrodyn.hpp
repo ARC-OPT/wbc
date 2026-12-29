@@ -14,7 +14,13 @@ private:
 
 protected:
     hyrodyn::RobotModel_HyRoDyn hyrodyn;
+    /** HyRoDyn model without floating base. Used to compute the independent joint state (y,yd,ydd) from the actuator state (u,ud,udd),
+     *  since HyRoDyn's forward system state computation does not support floating base robots*/
+    hyrodyn::RobotModel_HyRoDyn hyrodyn_forward_model;
     Eigen::VectorXd tmp_ydd;
+    /** Velocity dependent loop closure term in actuation space: udd = Ju*ydd + loop_closure_acc_bias. Required to express the bias
+     *  forces and spatial acceleration biases in actuation space (i.e. for udd = 0 instead of ydd = 0)*/
+    Eigen::VectorXd loop_closure_acc_bias;
 
     void clear();
     void addFloatingBaseToURDF(urdf::ModelInterfaceSharedPtr& robot_urdf, const std::string &world_frame_id = "world");
